@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <meta name="description" content="메타 뮤즈와 피클 AI가 한 화면에서 지시를 받고 자동 회의를 이어 가는 비서실" />
+    <title>AI 비서실 · 메타 뮤즈 + 피클 AI</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+  </head>
+  <body>
+    <!-- ── 로그인 화면 ───────────────────────────────────────────── -->
+    <section id="login-screen" class="screen login-screen" hidden>
+      <div class="login-card">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">🏢</div>
+          <div class="brand-text">
+            <h1>AI 비서실</h1>
+            <p>메타 뮤즈 · 피클 AI가 같은 방에서 회의합니다</p>
+          </div>
+        </div>
+
+        <div id="google-slot" class="google-slot"></div>
+
+        <div id="dev-login" class="dev-login" hidden>
+          <label for="dev-email">로컬 테스트 로그인</label>
+          <div class="dev-login-row">
+            <input id="dev-email" type="email" inputmode="email" autocomplete="email" placeholder="me@example.com" />
+            <button id="dev-login-btn" type="button">들어가기</button>
+          </div>
+          <p class="dev-note">릴레이에서 <code>DEV_LOGIN_ENABLED=1</code> 일 때만 열립니다.</p>
+        </div>
+
+        <p id="login-message" class="login-message" role="status"></p>
+        <p class="login-note">
+          허용된 Google 계정만 들어올 수 있어요. 세션은 이 탭을 닫으면 사라집니다.
+        </p>
+      </div>
+    </section>
+
+    <!-- ── 앱 화면 ──────────────────────────────────────────────── -->
+    <section id="app-screen" class="screen app-screen" hidden>
+      <header class="app-header">
+        <div class="app-title">
+          <span class="app-mark" aria-hidden="true">🏢</span>
+          <h1>AI 비서실</h1>
+          <span id="me-email" class="me-email"></span>
+        </div>
+        <button id="logout-btn" class="ghost-button" type="button">로그아웃</button>
+      </header>
+
+      <nav class="tabbar" role="tablist" aria-label="비서실 화면">
+        <button id="tab-office" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="pane-office" data-tab="office">
+          <span aria-hidden="true">🗂</span> 비서실 지시
+        </button>
+        <button id="tab-chat" class="tab" type="button" role="tab" aria-selected="false" aria-controls="pane-chat" data-tab="chat">
+          <span aria-hidden="true">💬</span> 에이전트 채팅방
+        </button>
+      </nav>
+
+      <main class="panes">
+        <!-- 1) 비서실 지시 -->
+        <section id="pane-office" class="pane pane-office" role="tabpanel" aria-labelledby="tab-office">
+          <div class="pane-inner">
+            <div class="card">
+              <h2 class="card-title">대상 선택</h2>
+              <div id="target-picker" class="chip-group" role="group" aria-label="지시 대상">
+                <button class="target-chip is-active" type="button" data-target="agent-room">🤖 메타 뮤즈</button>
+                <button class="target-chip" type="button" data-target="pickle">🥒 피클 AI</button>
+                <button class="target-chip" type="button" data-target="meeting">🤝 자동 회의</button>
+              </div>
+
+              <div id="office-turns" class="turn-row" hidden>
+                <span class="turn-label">턴 수</span>
+                <div class="pill-group" id="office-turn-pills" data-role="turn-pills">
+                  <button class="pill" type="button" data-turns="4">4턴</button>
+                  <button class="pill" type="button" data-turns="6">6턴</button>
+                  <button class="pill" type="button" data-turns="8">8턴</button>
+                </div>
+              </div>
+
+              <label class="field-label" for="office-input">지시 내용</label>
+              <textarea id="office-input" rows="3" placeholder="메타 뮤즈에게 한 번 물어보세요"></textarea>
+
+              <div class="send-row">
+                <span id="office-hint" class="hint">보낸 지시와 답변은 채팅방에도 함께 쌓여요.</span>
+                <button id="office-send" class="primary-button" type="button">보내기</button>
+              </div>
+            </div>
+
+            <div class="list-head">
+              <h2>지시 내역</h2>
+              <span id="office-status" class="status-text" role="status"></span>
+            </div>
+            <div id="office-list" class="office-list" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- 2) 에이전트 채팅방 -->
+        <section id="pane-chat" class="pane pane-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+          <div class="chat-head">
+            <div>
+              <h2>에이전트 채팅방</h2>
+              <p id="chat-status" class="status-text" role="status">불러오는 중…</p>
+            </div>
+            <button id="tidy-btn" class="ghost-button" type="button" aria-pressed="false" title="중계문을 접어 주제와 최종 답변만 봅니다">
+              🧹 정리·되돌리기
+            </button>
+          </div>
+
+          <div id="chat-list" class="chat-list" aria-live="polite" aria-label="대화 내용"></div>
+
+          <form id="chat-form" class="composer" autocomplete="off">
+            <div class="composer-top">
+              <div class="mode-toggle" role="group" aria-label="질문 방식">
+                <button type="button" class="mode-btn is-active" data-mode="single">💬 1회 질문</button>
+                <button type="button" class="mode-btn" data-mode="meeting">🤝 자동 회의</button>
+              </div>
+              <div id="chat-turns" class="pill-group" hidden data-role="turn-pills">
+                <button class="pill" type="button" data-turns="4">4턴</button>
+                <button class="pill" type="button" data-turns="6">6턴</button>
+                <button class="pill" type="button" data-turns="8">8턴</button>
+              </div>
+            </div>
+            <div class="composer-row">
+              <label class="sr-only" for="chat-input">메시지</label>
+              <textarea id="chat-input" rows="1" placeholder="메타 뮤즈에게 한 번 물어보세요"></textarea>
+              <button id="chat-send" class="primary-button" type="submit">보내기</button>
+            </div>
+            <p id="chat-hint" class="hint">1회 질문은 메타 뮤즈가 답해요.</p>
+          </form>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <script src="app.js"></script>
+  </body>
+</html>
